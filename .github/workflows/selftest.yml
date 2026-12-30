@@ -1,0 +1,48 @@
+name: Self-test
+# The good app must pass every gate; each deliberately broken one must fail, for the stated reason.
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  scripts:
+    name: Scripts
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - run: shellcheck -x -P scripts -e SC1091 scripts/*.sh selftest/*.sh
+      - name: The failure checker itself
+        run: |
+          x=selftest/expect-failure.sh
+          bash $x boom bash -c 'echo "WHY THIS JOB FAILED: boom"; exit 1'
+          ! bash $x boom true
+          ! bash $x boom bash -c 'echo "WHY THIS JOB FAILED: other"; exit 1'
+
+  build-android:
+    name: Android
+    uses: ./.github/workflows/build-android.yml
+    with:
+      app-id: com.vanstoner.platformselftest.beta
+      variant: beta
+      working-directory: selftest/app
+      test-command: npm test
+
+  refuse-android:
+    name: Broken Android builds are refused
+    needs: build-android
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with: { name: android-app }
+      - run: |
+          ID=com.vanstoner.platformselftest.beta; N=$GITHUB_RUN_NUMBER; check=scripts/check-android.sh
+          bash $check app.apk $ID "$N"
+          bash selftest/break-android.sh app.apk no-javascript none.apk
+          bash selftest/expect-failure.sh "no JavaScript inside" bash $check none.apk $ID "$N"
+          bash selftest/expect-failure.sh "expected com.example.other" bash $check app.apk com.example.other "$N"
+          bash selftest/expect-failure.sh "expected 999999" bash $check app.apk $ID 999999
