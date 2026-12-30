@@ -43,7 +43,8 @@ judge() { # <flow result>
   xcrun simctl io "$UDID" screenshot "$OUT/screen.png" > /dev/null 2>&1 || true
   xcrun simctl spawn "$UDID" log show --last 3m --style compact \
     --predicate "process == \"$(basename "$BUNDLE" .app)\"" > "$OUT/device.log" 2>&1 || true
-  if ! running; then
+  # On iOS an error at launch can leave the app alive but blank, so the log is asked as well.
+  if ! running || grep -q "Unhandled JS Exception" "$OUT/device.log"; then
     [ -s "$BUNDLE/main.jsbundle" ] || fail "the app has no JavaScript inside"
     grep -iE "selftest|RCTFatal|Unhandled JS|Terminating app" "$OUT/device.log" | tail -10 || true
     fail "the app crashed"
