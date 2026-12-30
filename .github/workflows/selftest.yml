@@ -16,6 +16,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - run: shellcheck -x -P scripts -e SC1091,SC2034 scripts/*.sh selftest/*.sh
       - run: bash selftest/flow.sh
+||||||| parent of fa077c7 (Publish only the file that was tested)
+      - run: bash selftest/publish.sh
       - name: The failure checker itself
         run: |
           x=selftest/expect-failure.sh
@@ -99,3 +101,17 @@ jobs:
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with: { name: 'broken-android-${{ matrix.mode }}', path: mtp-out/android }
+
+  publish:
+    name: Test app
+    needs: [scripts, refuse-android, build-android, test-android, break-android]
+    if: github.event_name == 'pull_request' # main's own releases would bury the platform's
+    permissions:
+      contents: write
+    uses: ./.github/workflows/publish.yml
+    with:
+      name: platform-selftest
+      title: Platform self-test app
+      version: 1.0.0
+      beta-tag: selftest
+      android-sha256: ${{ needs.build-android.outputs.sha256 }}
