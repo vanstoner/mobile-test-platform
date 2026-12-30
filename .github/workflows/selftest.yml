@@ -16,7 +16,6 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - run: shellcheck -x -P scripts -e SC1091,SC2034 scripts/*.sh selftest/*.sh
       - run: bash selftest/flow.sh
-||||||| parent of fa077c7 (Publish only the file that was tested)
       - run: bash selftest/publish.sh
       - name: The failure checker itself
         run: |
