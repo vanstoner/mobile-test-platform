@@ -1,0 +1,8 @@
+appId: ${APP_ID}
+---
+- launchApp
+- extendedWaitUntil:
+    visible: "Platform self-test \\(ready\\)"
+    timeout: 60000
+- tapOn: "Tap me"
+- assertVisible: "Taps: 1"
