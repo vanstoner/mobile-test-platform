@@ -18,7 +18,7 @@ npx expo prebuild --platform android --no-install --clean || fail "expo prebuild
 # Release, not debug: only a release APK carries its JavaScript. Expo's template signs it
 # with a fixed debug key, so one build installs over another.
 ./android/gradlew -p android assembleRelease --no-daemon "-PreactNativeArchitectures=$ABIS" \
-  "-Dorg.gradle.jvmargs=-Xmx4g -XX:MaxMetaspaceSize=1g" || fail "Gradle could not build the APK (first error above)"
+  "-Dorg.gradle.jvmargs=-Xmx${MTP_GRADLE_MEMORY:-4g} -XX:MaxMetaspaceSize=1g" ${MTP_GRADLE_WORKERS:+"--max-workers=$MTP_GRADLE_WORKERS"} || fail "Gradle could not build the APK (first error above)"
 cp android/app/build/outputs/apk/release/app-release.apk "$OUT/app.apk"
 bash "$HERE/check-android.sh" "$OUT/app.apk" "$ID" "$BUILD"
 output sha256 "$(sha256 "$OUT/app.apk")"

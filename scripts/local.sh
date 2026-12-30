@@ -11,6 +11,9 @@ while [ $# -gt 0 ]; do case "$1" in
 esac; shift 2; done
 [ -n "$ID" ] || fail "--app-id is required"
 case "$PLATFORM" in android | ios | both) ;; *) fail "--platform must be android, ios or both" ;; esac
+# Someone is using this Mac: run at low priority, with a smaller, narrower Gradle.
+renice -n 15 -p $$ > /dev/null
+export MTP_GRADLE_MEMORY="${MTP_GRADLE_MEMORY:-3g}" MTP_GRADLE_WORKERS="${MTP_GRADLE_WORKERS:-4}"
 FREE_GB="$(df -g . | awk 'NR==2 {print $4}')"
 [ "$FREE_GB" -ge 8 ] || fail "only $FREE_GB GB of disk is free; a build needs about 8"
 if [ -n "$TESTS" ]; then bash -euo pipefail -c "$TESTS" || fail "the app's own tests failed"; fi
