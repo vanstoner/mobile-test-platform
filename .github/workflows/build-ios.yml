@@ -1,0 +1,63 @@
+name: Build iOS
+# Called by app repos. See README.
+on:
+  workflow_call:
+    inputs:
+      app-id: { type: string, required: true }
+      variant: { type: string, default: '', description: Passed to the app config as APP_VARIANT }
+      build-number: { type: string, default: '', description: Defaults to the caller's run number }
+      test-command: { type: string, default: '', description: Runs after npm ci and before the build }
+      working-directory: { type: string, default: . }
+      artifact: { type: string, default: ios-app }
+      runner: { type: string, default: macos-26 }
+    outputs:
+      sha256: { value: '${{ jobs.build.outputs.sha256 }}' }
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build the simulator app
+    # A public repo's pull requests can come from anyone, so they never reach a self-hosted machine.
+    runs-on: ${{ (github.event.repository.private || startsWith(inputs.runner, 'ubuntu-') || startsWith(inputs.runner, 'macos-')) && inputs.runner || 'ubuntu-latest' }}
+    timeout-minutes: 45
+    concurrency:
+      group: build-ios-${{ inputs.app-id }}-${{ inputs.artifact }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+      cancel-in-progress: true
+    outputs:
+      sha256: ${{ steps.build.outputs.sha256 }}
+    steps:
+      - name: Refuse a self-hosted runner on a public repo
+        if: ${{ !(github.event.repository.private || startsWith(inputs.runner, 'ubuntu-') || startsWith(inputs.runner, 'macos-')) }}
+        run: echo "WHY THIS JOB FAILED - self-hosted runners are only for private repos"; exit 1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Fetch the platform at the commit the app pinned
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          path: .platform
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: ${{ inputs.working-directory }}/package-lock.json
+      - run: npm ci
+        working-directory: ${{ inputs.working-directory }}
+      - name: The app's own tests
+        if: inputs.test-command != ''
+        working-directory: ${{ inputs.working-directory }}
+        run: bash -euo pipefail -c "$TEST_COMMAND"
+        env:
+          TEST_COMMAND: ${{ inputs.test-command }}
+      - id: build
+        working-directory: ${{ inputs.working-directory }}
+        run: bash "$GITHUB_WORKSPACE/.platform/scripts/build-ios.sh" --app-id "$ID" --variant "$VARIANT" --build-number "$BUILD" --out "$GITHUB_WORKSPACE/mtp-out"
+        env:
+          ID: ${{ inputs.app-id }}
+          VARIANT: ${{ inputs.variant }}
+          BUILD: ${{ inputs.build-number || github.run_number }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: { name: '${{ inputs.artifact }}', path: mtp-out/app.zip, if-no-files-found: error }

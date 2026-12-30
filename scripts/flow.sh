@@ -19,7 +19,7 @@ write_flow() { # <app id> <expect> <file>
       [ -n "$line" ] || continue
       # Escape for a regular expression, then for a single-quoted YAML string.
       escaped="$(printf '%s' "$line" | sed -e 's/[][\.*^$+?(){}|]/\\&/g' -e "s/'/''/g")"
-      printf -- "- extendedWaitUntil:\n    visible: '[\\\\s\\\\S]*%s[\\\\s\\\\S]*'\n    timeout: 60000\n" "$escaped"
+      printf -- "- extendedWaitUntil:\n    visible: '[\\\\s\\\\S]*%s[\\\\s\\\\S]*'\n    timeout: %s000\n" "$escaped" "${MTP_WAIT_SECONDS:-60}"
     done <<< "$2"
   } > "$3"
 }

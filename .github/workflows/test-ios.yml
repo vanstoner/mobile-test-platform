@@ -1,0 +1,48 @@
+name: Test iOS
+# Called by app repos, after build-ios.yml. See README.
+on:
+  workflow_call:
+    inputs:
+      app-id: { type: string, required: true }
+      sha256: { type: string, required: true, description: The build job's sha256 output }
+      expect: { type: string, default: '', description: Text that must appear. One per line }
+      flow: { type: string, default: '', description: Or a Maestro flow file in the app repo }
+      artifact: { type: string, default: ios-app }
+      runner: { type: string, default: macos-26 }
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Run the app on a simulator
+    runs-on: ${{ (github.event.repository.private || startsWith(inputs.runner, 'ubuntu-') || startsWith(inputs.runner, 'macos-')) && inputs.runner || 'ubuntu-latest' }}
+    timeout-minutes: 30
+    concurrency:
+      group: test-ios-${{ inputs.app-id }}-${{ inputs.artifact }}-${{ github.event_name == 'pull_request' && github.ref || github.run_id }}
+      cancel-in-progress: true
+    steps:
+      - name: Refuse a self-hosted runner on a public repo
+        if: ${{ !(github.event.repository.private || startsWith(inputs.runner, 'ubuntu-') || startsWith(inputs.runner, 'macos-')) }}
+        run: echo "WHY THIS JOB FAILED - self-hosted runners are only for private repos"; exit 1
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Fetch the platform at the commit the app pinned
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          path: .platform
+          persist-credentials: false
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with: { distribution: temurin, java-version: 17 }
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { name: '${{ inputs.artifact }}', path: mtp-in }
+      - run: bash .platform/scripts/test-ios.sh --app mtp-in/app.zip --app-id "$ID" --sha256 "$SUM" --expect "$EXPECT" --flow "$FLOW"
+        env:
+          ID: ${{ inputs.app-id }}
+          SUM: ${{ inputs.sha256 }}
+          EXPECT: ${{ inputs.expect }}
+          FLOW: ${{ inputs.flow }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with: { name: '${{ inputs.artifact }}-test', path: mtp-out/ios, if-no-files-found: ignore }

@@ -101,9 +101,47 @@ jobs:
         if: always()
         with: { name: 'broken-android-${{ matrix.mode }}', path: mtp-out/android }
 
+  build-ios:
+    name: iOS
+    uses: ./.github/workflows/build-ios.yml
+    with:
+      app-id: com.vanstoner.platformselftest.beta
+      variant: beta
+      working-directory: selftest/app
+
+  test-ios:
+    name: iOS, by text
+    needs: build-ios
+    uses: ./.github/workflows/test-ios.yml
+    with:
+      app-id: com.vanstoner.platformselftest.beta
+      sha256: ${{ needs.build-ios.outputs.sha256 }}
+      expect: |
+        self-test (ready)
+        Tap me
+
+  # One job and one simulator for every fault: GitHub's Mac runners are scarce and slow to start one.
+  break-ios:
+    name: Broken iOS apps are refused
+    needs: build-ios
+    runs-on: macos-26
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with: { distribution: temurin, java-version: 17 }
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with: { name: ios-app }
+      - run: npm ci
+        working-directory: selftest/app
+      - run: bash selftest/ios.sh app.zip com.vanstoner.platformselftest.beta "$GITHUB_RUN_NUMBER"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with: { name: broken-ios, path: mtp-out/selftest-ios }
+
   publish:
     name: Test app
-    needs: [scripts, refuse-android, build-android, test-android, break-android]
+    needs: [scripts, refuse-android, build-android, test-android, break-android, build-ios, test-ios, break-ios]
     if: github.event_name == 'pull_request' # main's own releases would bury the platform's
     permissions:
       contents: write
@@ -114,3 +152,4 @@ jobs:
       version: 1.0.0
       beta-tag: selftest
       android-sha256: ${{ needs.build-android.outputs.sha256 }}
+      ios-sha256: ${{ needs.build-ios.outputs.sha256 }}
