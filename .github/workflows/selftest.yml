@@ -120,54 +120,24 @@ jobs:
         self-test (ready)
         Tap me
 
+  # One job and one simulator for every fault: GitHub's Mac runners are scarce and slow to start one.
   break-ios:
-    name: iOS, ${{ matrix.mode }}
+    name: Broken iOS apps are refused
     needs: build-ios
     runs-on: macos-26
-    timeout-minutes: 30
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - { mode: good, repeat: 10 }
-          - { mode: wrong-text, reason: did not show what was expected }
-          - { mode: blank, reason: did not show what was expected }
-          - { mode: crash, reason: the app crashed }
-          - { mode: late-crash, reason: the app crashed }
-          - { mode: no-javascript, reason: the app has no JavaScript inside }
+    timeout-minutes: 60
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with: { distribution: temurin, java-version: 17 }
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with: { name: ios-app }
-      - if: matrix.mode != 'no-javascript'
-        run: npm ci
+      - run: npm ci
         working-directory: selftest/app
-      - run: bash selftest/break-ios.sh app.zip ${{ matrix.mode }} test.zip
-      - name: The build check refuses what it should
-        if: matrix.mode == 'no-javascript'
-        run: |
-          ID=com.vanstoner.platformselftest.beta; N=$GITHUB_RUN_NUMBER; check=scripts/check-ios.sh
-          ditto -x -k app.zip good; ditto -x -k test.zip none
-          bash $check good/*.app $ID "$N"
-          bash selftest/expect-failure.sh "no JavaScript inside" bash $check none/*.app $ID "$N"
-          bash selftest/expect-failure.sh "expected com.example.other" bash $check good/*.app com.example.other "$N"
-          bash selftest/expect-failure.sh "expected 999999" bash $check good/*.app $ID 999999
-          bash selftest/expect-failure.sh "is not the file that was built" bash scripts/test-ios.sh \
-            --app app.zip --app-id $ID --expect x --sha256 0000
-      - name: Judge it
-        run: |
-          t="bash scripts/test-ios.sh --app test.zip --app-id com.vanstoner.platformselftest.beta"
-          if [ -z "$REASON" ]; then $t --flow selftest/flow.yaml --repeat $REPEAT; else
-            bash selftest/expect-failure.sh "$REASON" $t --expect "self-test (ready)"
-          fi
-        env:
-          REASON: ${{ matrix.reason }}
-          REPEAT: ${{ matrix.repeat }}
+      - run: bash selftest/ios.sh app.zip com.vanstoner.platformselftest.beta "$GITHUB_RUN_NUMBER"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
-        with: { name: 'broken-ios-${{ matrix.mode }}', path: mtp-out/ios }
+        with: { name: broken-ios, path: mtp-out/selftest-ios }
 
   publish:
     name: Test app
