@@ -34,7 +34,11 @@ say "starting $DEVICE_TYPE on ${RUNTIME##*.} as $UDID"
 xcrun simctl bootstatus "$UDID" -b > "$OUT/boot.txt" 2>&1 || { tail -5 "$OUT/boot.txt"; fail "the simulator did not start"; }
 xcrun simctl install "$UDID" "$BUNDLE" || fail "the app did not install"
 
-running() { xcrun simctl spawn "$UDID" launchctl list 2> /dev/null | grep -F "UIKitApplication:$ID[" | grep -qE '^[0-9]+'; }
+# To a file first: under pipefail, grep -q can stop the writer early and make a healthy app look dead.
+running() {
+  xcrun simctl spawn "$UDID" launchctl list > "$TMP/processes" 2> /dev/null || return 1
+  awk -v label="UIKitApplication:${ID}[" 'index($3, label) == 1 && $1 ~ /^[0-9]+$/ { found = 1 } END { exit !found }' "$TMP/processes"
+}
 judge() { # <flow result>
   xcrun simctl io "$UDID" screenshot "$OUT/screen.png" > /dev/null 2>&1 || true
   xcrun simctl spawn "$UDID" log show --last 3m --style compact \
