@@ -1,0 +1,12 @@
+{
+  "name": "platform-selftest",
+  "version": "1.0.0",
+  "private": true,
+  "main": "index.js",
+  "scripts": { "test": "node -e \"require('./app.config.js')\"" },
+  "dependencies": {
+    "expo": "~58.1.5",
+    "react": "19.3.0",
+    "react-native": "0.88.2"
+  }
+}
