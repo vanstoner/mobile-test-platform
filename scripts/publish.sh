@@ -24,7 +24,7 @@ add() { # <file> <tested sum> <published name>
   [ -n "$2" ] || fail "no tested SHA-256 was given for $1"
   check_sha "$1" "$2"
   cp "$1" "$TMP/$3"; FILES+=("$TMP/$3")
-  printf -- '- `%s`\n  SHA-256 `%s`\n' "$3" "$2" >> "$TMP/notes"
+  printf -- "- %s\n  SHA-256 %s\n" "$3" "$2" >> "$TMP/notes"
 }
 FILES=(); printf '%s\n\nTested on a virtual device before publishing:\n\n' "$NOTES" > "$TMP/notes"
 if [ -n "$APK" ]; then add "$APK" "$APK_SUM" "$BASE.apk"; fi
