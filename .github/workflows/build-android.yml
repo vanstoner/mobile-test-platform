@@ -46,6 +46,14 @@ jobs:
           cache-dependency-path: ${{ inputs.working-directory }}/package-lock.json
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
         with: { distribution: temurin, java-version: 17 }
+      - name: Keep Gradle's downloads and compiled libraries between runs
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-${{ hashFiles(format('{0}/package-lock.json', inputs.working-directory)) }}
+          restore-keys: gradle-${{ runner.os }}-
       - run: npm ci
         working-directory: ${{ inputs.working-directory }}
       - name: The app's own tests
